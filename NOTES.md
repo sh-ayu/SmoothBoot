@@ -40,3 +40,33 @@
   - Deployed SHA-256 27DED3C9…77153.
   - The previous DLL is in `mod-backups/SmoothBoot-0.1.0-01a9bfa`.
   - The deployed config has fastThreadPauser=true; the shipped default stays false.
+
+## Startup probe and the main-instance loader failure (2026-12-12 19:28 to 20:25)
+- 19:28: deployed a build with a startup probe (`StartupProbe.cpp`, not committed yet; SHA-256 4B10E03A…). It records the LoadTime of each module, thread creation times and CPU time at `load()`.
+  - The `LDR_DATA_TABLE_ENTRY` LoadTime offset 0x100 was checked on this Windows build with a Python process.
+- From 19:42 every launch of `マイ1.26.60.05インスタンス` failed before any mod loaded. LeviLamina logged about 800 `FTL Couldn't find: <symbol>`, ending with `MemoryTrackerAnon::memoryAllocator`.
+  - The game kept running vanilla.
+  - There was no banner and no log rotation.
+- The failure stayed in every one of these cases, so none of them is the cause:
+  - the last good SmoothBoot build (e065292)
+  - SmoothBoot removed
+  - only LeviLamina left in `mods`
+  - `logs` and `mod-backups` moved out
+  - `Minecraft Bedrock` (game data) renamed
+  - the root `PearlTrajectory.backup-*.dll` files, `mods_disabled` and the fresh data folder moved out
+- `JavaUI単体1.26.60.05` launched fine at 19:59. Compared with the main instance:
+  - Minecraft.Windows.exe, PreLoader.dll, bedrock_runtime_data, LeviLamina.dll, LeviLauncher.dll and PreLoaderConfig.json are identical (SHA-256).
+  - Instance settings and all top-level files are the same.
+- Things checked that showed nothing:
+  - The running process used the instance's own exe, PreLoader and LeviLamina.
+  - No AppCompat layer or FTH entry for the exe.
+  - No Store, GamingServices or Windows update between 19:24 and 19:42.
+  - No cache file written outside the instance during a failing launch.
+- LeviLauncher had been updated to 1.2.0-beta.7 at 19:14. The runs at 19:15, 19:19 and 19:24 were fine with it.
+  - Its native loader (`LeviLauncher.dll`) defers mod loading to PreLoader when `preloader.dll` exists.
+  - It patches the exe's IAT for folder redirects.
+  - It logs only through OutputDebugString.
+- PreLoader is proprietary and its EULA forbids reverse engineering and AI analysis, so its binary was not analysed.
+- Everything was restored to its place.
+  - Left in `%LOCALAPPDATA%\LeviLauncher\_parked-main-20261212`: `logs-during-isolation` (logs of the failing runs) and `Minecraft Bedrock.fresh-20261212` (an empty data folder the game created).
+- Root cause: unknown. The 11.4 s pre-load investigation is blocked on the main instance until it is fixed.

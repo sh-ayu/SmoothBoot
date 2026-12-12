@@ -1,7 +1,9 @@
 #include "core/BootReport.hpp"
 #include "core/Config.hpp"
 #include "mod/LoaderHooks.hpp"
+#include "mod/StartupProbe.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -11,6 +13,8 @@
 
 #include <ll/api/mod/NativeMod.h>
 #include <ll/api/mod/RegisterHelper.h>
+
+#include <windows.h>
 
 namespace sb {
 namespace {
@@ -36,6 +40,16 @@ void writeLinesAtomic(std::filesystem::path const& path, std::vector<std::string
     std::filesystem::rename(tmp, path);
 }
 
+std::string narrow(std::wstring const& w) {
+    if (w.empty()) return {};
+    int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr);
+    std::string s(static_cast<std::size_t>(n > 0 ? n : 0), ' ');
+    if (n > 0) WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), s.data(), n, nullptr, nullptr);
+    return s;
+}
+
+std::string ms(double v) { return std::to_string(static_cast<long long>(v + 0.5)) + "ms"; }
+
 class Mod {
 public:
     bool load();
@@ -45,6 +59,7 @@ public:
 
 private:
     void loadConfig();
+    void reportStartup(probe::StartupSnapshot const& snap);
     void onBootFinished(hooks::BootResult const& result);
 
     std::shared_ptr<ll::mod::NativeMod> mSelf;
@@ -76,9 +91,12 @@ void Mod::loadConfig() {
 }
 
 bool Mod::load() {
-    mSelf = ll::mod::NativeMod::current();
+    // Taken first, before SmoothBoot does any work of its own.
+    auto snapshot = probe::capture();
+    mSelf         = ll::mod::NativeMod::current();
     if (!mSelf) return false;
     loadConfig();
+    if (mConfig.measure) reportStartup(snapshot);
     auto& log = mSelf->getLogger();
 
     // Hooks go in during load(): LeviLamina has not started enabling mods yet, so SmoothBoot sees
@@ -95,6 +113,68 @@ bool Mod::load() {
         mConfig.fastThreadPauser && !r.fastAllowed ? " (unavailable: " + r.fastReason + ")" : std::string{}
     );
     return true;
+}
+
+void Mod::reportStartup(probe::StartupSnapshot const& snap) {
+    auto& log = mSelf->getLogger();
+    log.info(
+        "before mods: process age {} | process CPU {} | {} threads",
+        ms(snap.nowMs),
+        ms(snap.processCpuMs),
+        snap.threads.size()
+    );
+    if (!snap.threads.empty()) {
+        auto const& main = snap.threads.front();
+        log.info("first thread (created +{}): CPU {}", ms(main.createdMs), ms(main.cpuMs));
+    }
+    if (!snap.moduleTimesValid) {
+        log.info("module load times unavailable: {}", snap.moduleTimesReason);
+        return;
+    }
+
+    // Milestones and the largest gaps between consecutive module loads.
+    std::string milestones;
+    for (auto const& m : snap.modules) {
+        auto name = narrow(m.name);
+        bool key  = &m == &snap.modules.front() || _wcsicmp(m.name.c_str(), L"PreLoader.dll") == 0
+                || _wcsicmp(m.name.c_str(), L"LeviLamina.dll") == 0 || _wcsicmp(m.name.c_str(), L"SmoothBoot.dll") == 0;
+        if (key) milestones += (milestones.empty() ? "" : ", ") + name + " +" + ms(m.offsetMs);
+    }
+    log.info("module milestones: {} (of {} modules)", milestones, snap.modules.size());
+
+    struct Gap {
+        double      ms;
+        std::size_t idx;
+    };
+    std::vector<Gap> gaps;
+    for (std::size_t i = 1; i < snap.modules.size(); ++i) {
+        gaps.push_back({snap.modules[i].offsetMs - snap.modules[i - 1].offsetMs, i});
+    }
+    std::sort(gaps.begin(), gaps.end(), [](auto const& a, auto const& b) { return a.ms > b.ms; });
+    std::string gapText;
+    for (std::size_t i = 0; i < gaps.size() && i < 5; ++i) {
+        auto const& g = gaps[i];
+        gapText += (gapText.empty() ? "" : ", ") + ms(g.ms) + " before " + narrow(snap.modules[g.idx].name)
+                 + " (after " + narrow(snap.modules[g.idx - 1].name) + ")";
+    }
+    log.info("largest gaps between module loads: {}", gapText);
+
+    try {
+        auto dir = mSelf->getDataDir();
+        std::filesystem::create_directories(dir);
+        std::vector<std::string> lines{"offsetMs,module,path"};
+        for (auto const& m : snap.modules) {
+            lines.push_back(std::to_string(m.offsetMs) + "," + narrow(m.name) + ",\"" + narrow(m.path) + "\"");
+        }
+        writeLinesAtomic(dir / "boot_modules.csv", lines);
+        std::vector<std::string> tl{"createdMs,threadId,cpuMs"};
+        for (auto const& th : snap.threads) {
+            tl.push_back(std::to_string(th.createdMs) + "," + std::to_string(th.id) + "," + std::to_string(th.cpuMs));
+        }
+        writeLinesAtomic(dir / "boot_threads.csv", tl);
+    } catch (std::exception const& e) {
+        log.warn("could not save startup timeline: {}", e.what());
+    }
 }
 
 bool Mod::enable() { return true; }
