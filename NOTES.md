@@ -74,3 +74,15 @@
   - No file was changed to fix it, so the cause was some in-memory system state. It is still unknown.
   - Also ruled out before the reboot: LeviLauncher beta.6 (also failed); file attributes, ACLs and locks (same in both instances).
 - Lesson: if LeviLamina suddenly logs `Couldn't find` for everything in one instance while the files match a working instance, reboot first before bisecting.
+
+## Pre-load timeline (probe build 4B10E03A, main instance, 2026-12-12 20:41)
+- Process age at SmoothBoot load(): 9233 ms. Process CPU: 9063 ms. The first (main) thread used 9047 ms of CPU. Only 6 threads existed.
+- Module timeline:
+  - exe at +17 ms, PreLoader.dll at +20 ms.
+  - All static imports done at +26 ms (v8_zlib.dll).
+  - Then **8682 ms with no new module**.
+  - LeviLamina.dll at +8708 ms, SmoothBoot.dll at +9231 ms.
+- Conclusion: the main thread does single-threaded, CPU-bound work before LeviLamina is loaded. It is not I/O or AV waiting. It is most likely PreLoader initialisation.
+  - PreLoader is proprietary and was not analysed, so this is an outside timing measurement only.
+- A mod cannot reach this phase, so SmoothBoot cannot shorten it.
+- Same run: game init 3.98 s, mod enabling 0.82 s (fastThreadPauser on), total 14.04 s.
