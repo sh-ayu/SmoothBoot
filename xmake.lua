@@ -47,3 +47,12 @@ target("smoothboot_tests")
     add_includedirs("src")
     add_files("src/core/*.cpp", "tests/CoreTests.cpp")
     add_packages("nlohmann_json")
+
+-- Windows-only stress test for the fast thread pauser (no LeviLamina needed).
+target("smoothboot_pauser_stress")
+    set_kind("binary")
+    set_default(false)
+    set_languages("c++20")
+    add_cxflags("/utf-8", {tools = {"cl", "clang_cl"}})
+    add_includedirs("src")
+    add_files("src/mod/FastPauser.cpp", "tests/PauserStress.cpp")

@@ -57,6 +57,9 @@ LeviLamina enables all mods inside `MinecraftGame::_InitComplete`. While it does
 
 - While mods are enabled at startup, SmoothBoot replaces the pauser's thread lookup. Instead of a system-wide snapshot, it lists only this process's threads (`NtGetNextThread`).
 - The same threads are suspended, and LeviLamina's own code resumes them. Only the lookup is cheaper.
+- While it suspends threads, it holds the loader lock and the lock of every heap. No thread can then be stopped while holding one of those locks, which would hang the hook that follows.
+  - LeviLamina's original pauser does not take these locks.
+  - In the stress test in `tests/PauserStress.cpp`, the original pauser deadlocks on the first iteration, and SmoothBoot's pauser completes 500,000 iterations.
 - It is used only inside the first `_InitComplete`. Mods enabled later use LeviLamina's original code.
 - It is used only on LeviLamina `26.60.x`, whose pauser layout was checked. On any other version, or when the lookup cannot start, SmoothBoot falls back to the original and logs why.
 

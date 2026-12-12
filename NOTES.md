@@ -86,3 +86,19 @@
   - PreLoader is proprietary and was not analysed, so this is an outside timing measurement only.
 - A mod cannot reach this phase, so SmoothBoot cannot shorten it.
 - Same run: game init 3.98 s, mod enabling 0.82 s (fastThreadPauser on), total 14.04 s.
+
+## Loading-screen hang with fastThreadPauser (2026-12-12 21:00)
+- What happened: the main instance hung at 97% (probe build 4B10E03A, fastThreadPauser on). 80 of 81 threads were suspended, and the process did not respond.
+- Evidence (full dump, analysed with WinDbgX `~* kc`, `!locks`):
+  - Main thread: `_InitComplete` → `enableAllMods` → Footfall enable → `ll::memory::hookEx` → `PreLoader!pl_hook_ex` → `HeapLock` → waiting on the process heap critical section.
+  - Owner of that lock: thread 0x3bf0, a new thread inside `LdrpInitializeThread` → `LdrpAllocateTls` → `RtlAllocateHeap` (extending the heap). The pauser had suspended it while it held the lock.
+- Fix (FastPauser.cpp): take `LdrLockLoaderLock` and `HeapLock` on every heap from `GetProcessHeaps` before enumerating and suspending threads, then release them. A thread that wants those locks is then waiting for us, never holding them.
+- Stress test `smoothboot_pauser_stress` (built with `--with_mod=n`):
+  - Setup: 6 heap-churn threads, a thread-spawner and a LoadLibrary loop. Each iteration suspends, then does HeapLock and HeapAlloc, then resumes.
+  - `--toolhelp` (LeviLamina's original pauser): hangs at iteration 0, 3 of 3 runs.
+  - `--no-lock`: hangs at iteration 0, 3 of 3 runs.
+  - Default (locked): 20,000 iterations in about 1.2 s, 3 of 3 runs. 500,000 iterations in 25.8 s.
+- Remaining risk: `--module-lookup` (GetModuleHandleEx while paused) hangs with every pauser. It waits on the loader's module table SRW lock, which cannot be taken from outside.
+  - The original pauser has the same risk.
+  - The hook path did not show it. Only the heap lock was observed.
+- Deployed fixed v1.0.0 (DLL 2CD7EED0…). The deployed config was set back to fastThreadPauser=true for verification.
