@@ -17,6 +17,16 @@ foreach ($f in $required) { Copy-Item (Join-Path $bin $f) $stage }
 foreach ($f in 'CHANGELOG.md', 'LICENSE', 'README.md', 'README.ja.md') { Copy-Item (Join-Path $root $f) $stage }
 
 if (Test-Path $zip) { Remove-Item $zip -Force }
-Compress-Archive -Path $stage -DestinationPath $zip
+# Write entries with '/' separators (Compress-Archive on Windows PowerShell 5 writes '\').
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+$archive = [IO.Compression.ZipFile]::Open($zip, 'Create')
+try {
+    foreach ($file in Get-ChildItem $stage -File) {
+        $entry = 'SmoothBoot/' + $file.Name
+        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $entry, 'Optimal') | Out-Null
+    }
+} finally {
+    $archive.Dispose()
+}
 Remove-Item (Join-Path $root 'release\stage') -Recurse -Force
 Get-FileHash $zip -Algorithm SHA256 | Format-List Hash, Path
