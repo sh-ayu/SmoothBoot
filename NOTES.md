@@ -70,3 +70,7 @@
 - Everything was restored to its place.
   - Left in `%LOCALAPPDATA%\LeviLauncher\_parked-main-20261212`: `logs-during-isolation` (logs of the failing runs) and `Minecraft Bedrock.fresh-20261212` (an empty data folder the game created).
 - Root cause: unknown. The 11.4 s pre-load investigation is blocked on the main instance until it is fixed.
+- 2026-12-12 20:35: the user rebooted Windows. At 20:38 the main instance loaded every mod again: no `Couldn't find`, 36 mods loaded, and SmoothBoot measured normally.
+  - No file was changed to fix it, so the cause was some in-memory system state. It is still unknown.
+  - Also ruled out before the reboot: LeviLauncher beta.6 (also failed); file attributes, ACLs and locks (same in both instances).
+- Lesson: if LeviLamina suddenly logs `Couldn't find` for everything in one instance while the files match a working instance, reboot first before bisecting.
