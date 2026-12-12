@@ -40,7 +40,7 @@ std::string toModCsvRow(ModEnableRecord const& rec);
 // Up to `count` records, slowest first.
 std::vector<ModEnableRecord> slowestMods(std::vector<ModEnableRecord> records, std::size_t count);
 
-// Latest run in `history` with the same mod count and the given fastPauser setting.
+// Latest run in `history` with the given fastPauser setting, preferring one with the same mod count.
 std::optional<BootRun> findBaseline(std::vector<BootRun> const& history, std::uint32_t modCount, bool fastPauser);
 
 // Keeps the header (first line) and the last `limit` data lines.

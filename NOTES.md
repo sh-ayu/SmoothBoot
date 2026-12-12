@@ -23,4 +23,20 @@
 ## Verification log
 - 2026-12-12: DLL build OK with 0 warnings. Core tests pass (`smoothboot_tests`).
 - 2026-12-12: deployed to `マイ1.26.60.05インスタンス\mods\SmoothBoot`. SHA-256 1627761C…D716B matches.
-- Pending: in-game launch with fastThreadPauser=false (baseline), then with true (comparison).
+- 2026-12-12 19:15 in-game, fastThreadPauser=false, 35 mods:
+  - Loaded; all 3 hooks OK; per-mod timing works.
+  - Enabling took 11.28 s. 193 thread pauses took 11.49 s (about 59 ms each, 80 threads on average).
+- 2026-12-12 19:19 in-game, fastThreadPauser=true, 36 mods (ChatTranslator started loading between the runs; not related to SmoothBoot):
+  - Enabling took **0.91 s** (LeviLamina log: `36 個のMODを有効化しました (0.9秒)`).
+  - The same 193 pauses took 0.79 s.
+  - Every mod logged its usual enabled line (CameraOverhaul hooks all ok).
+  - The D3D12 overlays (ImpactPulse, simpRec) initialised.
+  - Shutdown was normal.
+- `[Strontium] Some hooks could not be removed` at shutdown appears in every log since 2026-12-11, before SmoothBoot existed, so it is pre-existing.
+- Not settled:
+  - Process creation → SmoothBoot load takes about 11.4 s, both runs. This happens before LeviLamina loads mods, possibly in the launcher, GDK or PreLoader. Not investigated.
+  - Game init varied 11.85 s → 5.49 s between the runs (probably cold cache), so total boot is a noisy metric. Compare mod-enable time instead.
+- 2026-12-12: baseline comparison now falls back to a run with a different mod count. Tests pass and the build has 0 warnings.
+  - Deployed SHA-256 27DED3C9…77153.
+  - The previous DLL is in `mod-backups/SmoothBoot-0.1.0-01a9bfa`.
+  - The deployed config has fastThreadPauser=true; the shipped default stays false.

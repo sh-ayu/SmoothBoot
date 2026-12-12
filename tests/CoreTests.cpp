@@ -92,7 +92,9 @@ void testBaselineAndSlowest() {
     h[3].modCount = 34, h[3].fastPauser = false, h[3].timestamp = "d";
     CHECK(sb::findBaseline(h, 34, false)->timestamp == "d");
     CHECK(sb::findBaseline(h, 34, true)->timestamp == "b");
-    CHECK(!sb::findBaseline(h, 10, false).has_value());
+    CHECK(sb::findBaseline(h, 10, false)->timestamp == "d");
+    CHECK(sb::findBaseline(h, 33, false)->timestamp == "c");
+    CHECK(!sb::findBaseline({}, 34, false).has_value());
 
     std::vector<sb::ModEnableRecord> mods{{"a", 5}, {"b", 50}, {"c", 20}};
     auto                             top = sb::slowestMods(mods, 2);

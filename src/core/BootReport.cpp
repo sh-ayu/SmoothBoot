@@ -119,10 +119,13 @@ std::vector<ModEnableRecord> slowestMods(std::vector<ModEnableRecord> records, s
 }
 
 std::optional<BootRun> findBaseline(std::vector<BootRun> const& history, std::uint32_t modCount, bool fastPauser) {
+    std::optional<BootRun> anyCount;
     for (auto it = history.rbegin(); it != history.rend(); ++it) {
-        if (it->modCount == modCount && it->fastPauser == fastPauser) return *it;
+        if (it->fastPauser != fastPauser) continue;
+        if (it->modCount == modCount) return *it;
+        if (!anyCount) anyCount = *it;
     }
-    return std::nullopt;
+    return anyCount;
 }
 
 std::vector<std::string> trimHistory(std::vector<std::string> lines, std::size_t limit) {
@@ -153,7 +156,7 @@ std::string summaryLine(BootRun const& r) {
 
 std::string comparisonLine(char const* label, BootRun const& base, BootRun const& run) {
     return std::string("vs ") + label + " (" + base.timestamp + ", fastThreadPauser=" + (base.fastPauser ? "on" : "off")
-         + "): boot " + formatSeconds(base.totalMs) + " -> " + formatSeconds(run.totalMs) + " "
+         + ", " + std::to_string(base.modCount) + " mods): boot " + formatSeconds(base.totalMs) + " -> " + formatSeconds(run.totalMs) + " "
          + formatDelta(base.totalMs, run.totalMs) + ", mod enabling " + formatSeconds(base.enableMs) + " -> "
          + formatSeconds(run.enableMs) + " " + formatDelta(base.enableMs, run.enableMs);
 }
