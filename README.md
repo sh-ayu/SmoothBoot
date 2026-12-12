@@ -1,31 +1,92 @@
-# SmoothBoot
+# SmoothBoot for LeviLamina
 
-LeviLamina client mod for Minecraft Bedrock (26.60.x). It measures how long startup takes and, when enabled, shortens the part of startup where LeviLamina enables mods. That part grows with every installed mod.
+[日本語版 README はこちら (README.ja.md)](README.ja.md)
 
-## Why mod enabling is slow
+SmoothBoot is a client mod for **Minecraft: Bedrock Edition** on **LeviLamina Client 26.60.x**. It measures where startup time goes, and it makes LeviLamina enable a large number of mods much faster. It does not change any other mod.
 
-All mods are enabled inside `MinecraftGame::_InitComplete`. At that point LeviLamina is in the `Starting` state, so every hook a mod installs creates an `ll::thread::GlobalThreadPauser`. The pauser suspends every other thread of the game, and to find them it takes a **system-wide** Toolhelp snapshot (`CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD)`). On a desktop with about 7,000 threads, one snapshot takes about 45 ms. With 34 mods there are a few hundred of these pauses, which add up to about 10 seconds.
+---
+
+## Compatibility
+
+- **Minecraft: Bedrock Edition**: `1.26.60.5` (Windows x64)
+- **LeviLamina Client**: `26.60.x` (built against the `26.60.14` client SDK, tested on `26.60.14`)
+- **ModMenuBE**: settings screen in English and Japanese through the bundled `modmenu.json`. Changes apply on the next launch.
+- **Multiplayer**: fully client-side.
+
+---
+
+## Measured results
+
+Measured on an Intel Core i5-12400F with Windows 11 and 35–36 LeviLamina mods.
+
+| Phase | `fastThreadPauser` off | `fastThreadPauser` **on** |
+| --- | ---: | ---: |
+| Enabling all mods | `11.28 s` | **`0.82 s`** (-93%) |
+| Thread pauses while enabling (193) | `11.49 s` | `0.67 s` |
+| Process start → end of `_InitComplete` | `34.5 s` | `14.0 s` |
+
+The total includes game init, whose time varies a lot with disk cache. Compare runs by the time spent enabling mods.
+
+---
+
+## Why enabling many mods is slow
+
+LeviLamina enables all mods inside `MinecraftGame::_InitComplete`. While it does that, every hook a mod installs pauses all other threads of the game. LeviLamina finds those threads with a **system-wide** Toolhelp snapshot, which lists every thread of every process on the PC. On a desktop with about 7,000 threads, one snapshot takes about 45 ms. With 30+ mods there are a few hundred pauses, and they add up to about 10 seconds.
 
 ## What SmoothBoot does
 
-- **Measurement** (on by default): records the time from process start to the end of `_InitComplete`, the vanilla init phase, how long each mod's `enable()` takes, and how many thread pauses each mod causes and how long they take. The results go to the log, `data/boot_history.csv` and `data/boot_last_mods.csv`. Each run is compared with the previous run and with the last run that used the other `fastThreadPauser` setting.
-- **`fastThreadPauser`** (off by default): only while mods are being enabled at startup, it replaces the pauser's constructor with an enumeration of this process's threads (`NtGetNextThread`). The pauser still suspends the same threads and still resumes them through LeviLamina's own destructor; only the lookup is cheaper. Other mods are not modified.
+### Measurement (on by default)
 
-Safety limits:
-- The fast path is active only inside the first `_InitComplete`. Hooks installed later use LeviLamina's original code.
-- It is used only on LeviLamina 26.60.x, whose `GlobalThreadPauser` layout was checked. On any other version, or when `NtGetNextThread` is missing, SmoothBoot falls back to the original and logs why.
-- If the enumeration cannot start, that pause falls back to the original constructor.
+- Hooks `_InitComplete`, each mod's enable, and the thread pauser. It records:
+  - process start → SmoothBoot load
+  - game init
+  - mod enabling
+  - per-mod enable time and the number and time of the thread pauses each mod causes
+- When SmoothBoot loads, it also reads the module load times that Windows records. This shows what happened before any mod could run.
+- It writes a summary to the log and compares the run with the previous run and with the last run that used the other `fastThreadPauser` setting.
+- Files in `mods/SmoothBoot/data/`:
 
-## Config (`config/config.json`)
+| File | Content |
+| --- | --- |
+| `boot_history.csv` | one row per startup |
+| `boot_last_mods.csv` | per-mod enable times of the last startup |
+| `boot_modules.csv` | module load times before mods loaded |
+| `boot_threads.csv` | thread creation and CPU times before mods loaded |
+
+### `fastThreadPauser` (off by default)
+
+- While mods are enabled at startup, SmoothBoot replaces the pauser's thread lookup. Instead of a system-wide snapshot, it lists only this process's threads (`NtGetNextThread`).
+- The same threads are suspended, and LeviLamina's own code resumes them. Only the lookup is cheaper.
+- It is used only inside the first `_InitComplete`. Mods enabled later use LeviLamina's original code.
+- It is used only on LeviLamina `26.60.x`, whose pauser layout was checked. On any other version, or when the lookup cannot start, SmoothBoot falls back to the original and logs why.
+
+To turn it on, set `"fastThreadPauser": true` in `mods/SmoothBoot/config/config.json`, or use the ModMenuBE screen, and restart the game.
+
+---
+
+## Config (`mods/SmoothBoot/config/config.json`)
 
 | Key | Default | Meaning |
-|---|---|---|
-| `fastThreadPauser` | `false` | Use the faster thread pause while mods are enabled at startup |
+| --- | --- | --- |
+| `fastThreadPauser` | `false` | Speed up the thread pauses made while mods are enabled at startup |
 | `measure` | `true` | Record timings and write the CSV files |
 | `historyLimit` | `200` | Rows kept in `boot_history.csv` |
 | `logSlowestMods` | `5` | How many of the slowest mod enables to log |
 
-Recovery: set `fastThreadPauser` to `false`, or remove `mods/SmoothBoot`.
+Older config files load fine. Missing keys take their defaults.
+
+**Recovery:** set `fastThreadPauser` to `false`, or remove `mods/SmoothBoot`.
+
+---
+
+## Limits
+
+- Before LeviLamina loads, the loader spends several seconds of CPU on the main thread. On the test PC it was about 8.7 s.
+  - No mod runs at that point, so SmoothBoot can only measure it.
+  - Use `boot_modules.csv` and `boot_threads.csv` to see this phase.
+- Vanilla game init (about 4 s) is not changed.
+
+---
 
 ## Build
 
@@ -34,3 +95,7 @@ xmake f -m release -y
 xmake build SmoothBoot
 xmake f -m release --with_mod=n -o build-tests -y && xmake build smoothboot_tests && xmake run smoothboot_tests
 ```
+
+## License
+
+MIT

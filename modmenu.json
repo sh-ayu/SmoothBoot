@@ -1,0 +1,83 @@
+{
+  "$schema": "https://raw.githubusercontent.com/AFAlimru/ModMenuBE/main/schema/modmenu.schema.json",
+  "authors": [
+    "sh-ayu"
+  ],
+  "license": "MIT",
+  "icon": "icon.png",
+  "badges": [
+    "client"
+  ],
+  "lip": "github.com/sh-ayu/SmoothBoot",
+  "links": {
+    "source": "https://github.com/sh-ayu/SmoothBoot"
+  },
+  "config": {
+    "files": [
+      {
+        "path": "config/config.json",
+        "hidden": [
+          "version"
+        ],
+        "listedOnly": true,
+        "restartRequired": true,
+        "sections": [
+          {
+            "title": {
+              "en_US": "Startup",
+              "ja_JP": "起動"
+            },
+            "options": [
+              {
+                "key": "fastThreadPauser",
+                "label": {
+                  "en_US": "Faster mod enabling",
+                  "ja_JP": "MODの有効化を高速化"
+                },
+                "description": {
+                  "en_US": "Speeds up the thread pauses LeviLamina makes while mods are enabled at startup. Takes effect on the next launch.",
+                  "ja_JP": "起動時のMOD有効化で行われるスレッド停止を高速化します。次回の起動から有効です。"
+                }
+              }
+            ]
+          },
+          {
+            "title": {
+              "en_US": "Measurement",
+              "ja_JP": "計測"
+            },
+            "options": [
+              {
+                "key": "measure",
+                "label": {
+                  "en_US": "Record startup times",
+                  "ja_JP": "起動時間を記録"
+                }
+              },
+              {
+                "key": "historyLimit",
+                "label": {
+                  "en_US": "Startups kept in history",
+                  "ja_JP": "履歴に残す起動回数"
+                },
+                "min": 1,
+                "max": 10000,
+                "step": 1
+              },
+              {
+                "key": "logSlowestMods",
+                "label": {
+                  "en_US": "Slowest mods shown in the log",
+                  "ja_JP": "ログに出す遅いMODの数"
+                },
+                "min": 0,
+                "max": 100,
+                "step": 1
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

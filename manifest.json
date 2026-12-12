@@ -1,7 +1,7 @@
 {
   "name": "SmoothBoot",
   "entry": "SmoothBoot.dll",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "native",
   "platform": "client",
   "description": "Measures Minecraft Bedrock startup and speeds up LeviLamina mod enabling when many mods are installed."

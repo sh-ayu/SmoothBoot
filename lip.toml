@@ -1,0 +1,22 @@
+format = 4
+id = "github.com/sh-ayu/SmoothBoot"
+version = "1.0.0"
+
+[info]
+name = "SmoothBoot"
+description = "Measures Minecraft Bedrock startup and makes LeviLamina enable many mods faster, without changing other mods."
+tags = ["optimization", "utility"]
+logo = "https://raw.githubusercontent.com/sh-ayu/SmoothBoot/main/assets/icon.png"
+
+[[variants.""]]
+side = "client"
+platform = "win-x64"
+preserve = ["mods/SmoothBoot/config/", "mods/SmoothBoot/data/"]
+
+[variants."".deps]
+"github.com/LiteLDev/LeviLamina#client" = "26.60.*"
+
+[[variants."".assets]]
+type = "zip"
+urls = ["https://{{id}}/releases/download/v{{version}}/SmoothBoot-client-windows-x64.zip"]
+place = [{ src = "SmoothBoot/", dest = "mods/SmoothBoot/" }]
