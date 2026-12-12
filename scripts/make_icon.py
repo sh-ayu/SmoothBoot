@@ -1,51 +1,46 @@
-"""Generates assets/icon.png: a 32x32 pixel-art icon scaled to 512x512 (needs Pillow)."""
+"""Generates assets/icon.png (needs Pillow).
+
+A 64x64 pixel-art icon scaled to 512x512: a loading bar in the style of the game's own
+loading screen (white frame, gap, white fill), with speed lines trailing behind it.
+"""
 import os
 
 from PIL import Image
 
-N = 32
-BG = (24, 26, 31, 255)
-FRAME = (58, 62, 71, 255)
-FILL = (74, 222, 128, 255)
-FILL_HI = (134, 239, 172, 255)
-WHITE = (240, 242, 245, 255)
+N = 64
+BG = (31, 31, 31, 255)
+WHITE = (255, 255, 255, 255)
+LIGHT = (176, 176, 176, 255)
+DARK = (105, 105, 105, 255)
 CLEAR = (0, 0, 0, 0)
+
+
+def rect(px, x0, y0, x1, y1, color):
+    for x in range(x0, x1 + 1):
+        for y in range(y0, y1 + 1):
+            px[x, y] = color
+
 
 im = Image.new("RGBA", (N, N), BG)
 px = im.load()
 
-# Rounded corners: cut 3 pixels at each corner.
+# Rounded corners.
+corner = [(0, 0), (1, 0), (2, 0), (3, 0), (0, 1), (1, 1), (0, 2), (0, 3)]
 for cx, cy, dx, dy in [(0, 0, 1, 1), (N - 1, 0, -1, 1), (0, N - 1, 1, -1), (N - 1, N - 1, -1, -1)]:
-    for x, y in [(0, 0), (1, 0), (0, 1)]:
+    for x, y in corner:
         px[cx + dx * x, cy + dy * y] = CLEAR
 
+# Loading bar: 2px white frame, 2px gap, full white fill. Columns 23..58, rows 26..37.
+x0, x1, y0, y1 = 23, 58, 26, 37
+rect(px, x0, y0, x1, y0 + 1, WHITE)
+rect(px, x0, y1 - 1, x1, y1, WHITE)
+rect(px, x0, y0, x0 + 1, y1, WHITE)
+rect(px, x1 - 1, y0, x1, y1, WHITE)
+rect(px, x0 + 4, y0 + 4, x1 - 4, y1 - 4, WHITE)
 
-def chevron(x0):
-    """One '>' with a 3-pixel stroke, rows 6..14."""
-    for i in range(5):
-        for t in range(3):
-            px[x0 + i + t, 6 + i] = WHITE
-            px[x0 + i + t, 14 - i] = WHITE
-
-
-# Double chevron, centred horizontally.
-chevron(9)
-chevron(16)
-
-# Progress bar frame: columns 5..26, rows 19..25.
-for x in range(5, 27):
-    px[x, 19] = FRAME
-    px[x, 25] = FRAME
-for y in range(19, 26):
-    px[5, y] = FRAME
-    px[26, y] = FRAME
-
-# Four filled segments, 3 wide with 2-pixel gaps; top row lighter.
-for x in range(7, 25):
-    if (x - 7) % 5 >= 3:
-        continue
-    for y in range(21, 24):
-        px[x, y] = FILL_HI if y == 21 else FILL
+# Speed lines ending 3px before the frame; together with the bar they span columns 5..58.
+for (top, bottom), start, color in [((27, 28), 11, DARK), ((31, 32), 5, LIGHT), ((35, 36), 13, DARK)]:
+    rect(px, start, top, 19, bottom, color)
 
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "icon.png")
 im.resize((512, 512), Image.NEAREST).save(out, optimize=True)
